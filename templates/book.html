@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Solstice Kiosk - Day 4 Pivot</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            padding: 30px;
+            background: #f0f2f5;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #1a1a2e, #16213e);
+            color: white;
+            padding: 30px;
+            border-radius: 12px;
+            margin-bottom: 25px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        .header h1 {
+            font-size: 28px;
+            margin-bottom: 5px;
+        }
+
+        .header .subtitle {
+            color: #a8d8ea;
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        .pivot-badge {
+            display: inline-block;
+            background: #ff6b35;
+            color: white;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+            margin-top: 8px;
+        }
+
+        .card {
+            background: white;
+            padding: 25px;
+            margin-bottom: 15px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            transition: all 0.3s ease;
+            border-left: 5px solid #9e9e9e;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .card.pending {
+            border-left-color: #ff9800;
+            background: #fff8e1;
+        }
+
+        .card.checked_in {
+            border-left-color: #4caf50;
+            background: #e8f5e9;
+        }
+
+        .card.failed {
+            border-left-color: #f44336;
+            background: #ffebee;
+        }
+
+        .card.not_checked {
+            border-left-color: #9e9e9e;
+        }
+
+        .attendee-info {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .attendee-name {
+            font-size: 18px;
+            font-weight: 600;
+            color: #1a1a2e;
+        }
+
+        .attendee-id {
+            font-size: 13px;
+            color: #666;
+        }
+
+        .status-section {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 5px 14px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .badge-not_checked {
+            background: #e0e0e0;
+            color: #616161;
+        }
+
+        .badge-pending {
+            background: #ff9800;
+            color: white;
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+
+        .badge-checked_in {
+            background: #4caf50;
+            color: white;
+        }
+
+        .badge-failed {
+            background: #f44336;
+            color: white;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+
+        .btn-scan {
+            padding: 10px 24px;
+            background: #1a1a2e;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+
+        .btn-scan:hover:not(:disabled) {
+            background: #16213e;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(26, 26, 46, 0.3);
+        }
+
+        .btn-scan:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .status-message {
+            font-size: 13px;
+            color: #666;
+            margin-top: 4px;
+        }
+
+        .footer {
+            margin-top: 30px;
+            padding: 20px;
+            text-align: center;
+            color: #999;
+            font-size: 13px;
+            border-top: 1px solid #e0e0e0;
+        }
+
+        .footer .highlight {
+            color: #ff6b35;
+        }
+
+        @media (max-width: 600px) {
+            .card {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 12px;
+            }
+
+            .status-section {
+                width: 100%;
+                justify-content: space-between;
+            }
+
+            .header h1 {
+                font-size: 22px;
+            }
+        }
+
+        /* Toast notification */
+        .toast {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            background: #1a1a2e;
+            color: white;
+            padding: 15px 25px;
+            border-radius: 10px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+            display: none;
+            z-index: 1000;
+            max-width: 350px;
+            animation: slideUp 0.3s ease;
+        }
+
+        @keyframes slideUp {
+            from { transform: translateY(20px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        .toast.show {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <h1> Solstice Events</h1>
+            <div class="subtitle">Conference Check-In Kiosk</div>
+            <span class="pivot-badge"> Day 4 Pivot: Async + Webhook</span>
+            <p style="margin-top: 10px; font-size: 14px; opacity: 0.8;">
+                Scan QR → Queue print job → Wait for webhook callback
+            </p>
+        </div>
+
+        <!-- Attendee Cards -->
+        <div id="attendees-container">
+            <!-- Cards will be rendered by JavaScript -->
+        </div>
+
+        <!-- Footer -->
+        <div class="footer">
+            <span class="highlight"></span> Async Mode | Message Queue + Webhook Callback
+            <br>
+            <span style="font-size: 12px;">Pending = Waiting for printer | Checked In = Badge printed</span>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div class="toast" id="toast">
+        <span id="toast-message">Notification</span>
+    </div>
+
+    <script>
+        // ============================================
+        // CONFIGURATION
+        // ============================================
+        const API_BASE = window.location.origin;
+        const POLL_INTERVAL = 1000; // 1 second
+
+        // ============================================
+        // DOM REFERENCES
+        // ============================================
+        const container = document.getElementById('attendees-container');
+        const toastEl = document.getElementById('toast');
+        const toastMessage = document.getElementById('toast-message');
+
+        // ============================================
+        // TOAST NOTIFICATION
+        // ============================================
+        let toastTimeout = null;
+
+        function showToast(message, duration = 3000) {
+            toastMessage.textContent = message;
+            toastEl.classList.add('show');
+
+            if (toastTimeout) {
+                clearTimeout(toastTimeout);
+            }
+
+            toastTimeout = setTimeout(() => {
+                toastEl.classList.remove('show');
+            }, duration);
+        }
+
+        // ============================================
+        // FETCH ATTENDEES
+        // ============================================
+        async function fetchAttendees() {
+            try {
+                const response = await fetch('/api/attendees');
+                const data = await response.json();
+                return data;
+            } catch (error) {
+                console.error('Error fetching attendees:', error);
+                return null;
+            }
+        }
+
+        // ============================================
+        // RENDER ATTENDEES
+        // ============================================
+        function renderAttendees(attendees) {
+            if (!attendees) {
+                container.innerHTML = '<p>Error loading attendees. Please refresh.</p>';
+                return;
+            }
+
+            let html = '';
+
+            for (const [id, data] of Object.entries(attendees)) {
+                const status = data.status || 'not_checked';
+                const isDisabled = (status === 'pending' || status === 'checked_in');
+
+                html += `
+                    <div class="card ${status}" id="card-${id}">
+                        <div class="attendee-info">
+                            <div class="attendee-name">${data.name}</div>
+                            <div class="attendee-id">ID: ${id}</div>
+                        </div>
+                        <div class="status-section">
+                            <span class="status-badge badge-${status}" id="badge-${id}">
+                                ${status.replace('_', ' ')}
+                            </span>
+                            <button class="btn-scan" id="btn-${id}"
+                                    onclick="scanAttendee('${id}')"
+                                    ${isDisabled ? 'disabled' : ''}>
+                                 Scan QR
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }
+
+            container.innerHTML = html;
+        }
+
+        // ============================================
+        // UPDATE SINGLE ATTENDEE CARD
+        // ============================================
+        function updateAttendeeCard(id, data) {
+            const card = document.getElementById(`card-${id}`);
+            const badge = document.getElementById(`badge-${id}`);
+            const btn = document.getElementById(`btn-${id}`);
+
+            if (!card || !badge || !btn) return;
+
+            // Update card class
+            card.className = `card ${data.status}`;
+
+            // Update badge
+            badge.className = `status-badge badge-${data.status}`;
+            badge.textContent = data.status.replace('_', ' ');
+
+            // Update button
+            const isDisabled = (data.status === 'pending' || data.status === 'checked_in');
+            btn.disabled = isDisabled;
+
+            // Stop polling if final state
+            if (data.status === 'checked_in' || data.status === 'failed') {
+                // Clear any intervals (handled in scan function)
+            }
+        }
+
+        // ============================================
+        // SCAN ATTENDEE
+        // ============================================
+        let activeIntervals = {};
+
+        function scanAttendee(id) {
+            const btn = document.getElementById(`btn-${id}`);
+            btn.disabled = true;
+            btn.textContent = ' Scanning...';
+
+            fetch('/scan', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ attendee_id: id })
+            })
+            .then(r => r.json())
+            .then(data => {
+                showToast(data.message);
+
+                // Start polling for status
+                if (activeIntervals[id]) {
+                    clearInterval(activeIntervals[id]);
+                }
+
+                activeIntervals[id] = setInterval(() => {
+                    fetch(`/status/${id}`)
+                        .then(r => r.json())
+                        .then(statusData => {
+                            updateAttendeeCard(id, statusData);
+
+                            // Stop polling if final state
+                            if (statusData.status === 'checked_in' || statusData.status === 'failed') {
+                                clearInterval(activeIntervals[id]);
+                                delete activeIntervals[id];
+                                btn.textContent = ' Done';
+                            }
+                        })
+                        .catch(err => console.log('Polling error:', err));
+                }, POLL_INTERVAL);
+
+                btn.textContent = ' Pending...';
+            })
+            .catch(err => {
+                console.error('Scan error:', err);
+                showToast('Error: ' + err.message);
+                btn.disabled = false;
+                btn.textContent = ' Scan QR';
+            });
+        }
+
+        // ============================================
+        // INITIAL LOAD
+        // ============================================
+        async function init() {
+            const attendees = await fetchAttendees();
+            renderAttendees(attendees);
+        }
+
+        // Start the app
+        init();
+
+        // Refresh every 10 seconds (in case of manual updates)
+        setInterval(async () => {
+            const attendees = await fetchAttendees();
+            if (attendees) {
+                // Only update cards, don't re-render everything
+                for (const [id, data] of Object.entries(attendees)) {
+                    // Only update if not actively polling
+                    if (!activeIntervals[id]) {
+                        updateAttendeeCard(id, data);
+                    }
+                }
+            }
+        }, 10000);
+
+        console.log(' Solstice Kiosk loaded');
+        console.log('Mode: Async Queue + Webhook');
+    </script>
+
+</body>
+</html> 
