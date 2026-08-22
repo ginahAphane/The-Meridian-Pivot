@@ -27,7 +27,7 @@ What worked:
 Queue publishing, webhook callback after 3s delay, status polling, duplicate check blocked second scan of same badge.
 What broke: 
   Initially scan returned checked_in immediately — fixed to return pending and wait for webhook. Also fixed out-of-order callbacks by matching job_id.
-GitHub: 
+GitHub: https://github.com/ginahAphane/The-Meridian-Pivot
 
 ### DAY 3: PIVOT & REFLECTION
 
