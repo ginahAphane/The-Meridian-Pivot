@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Meridian Pivot | Live App</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:Arial,sans-serif}
+body{background:#0f1115;color:#f2f2f2;line-height:1.6}
+.wrap{max-width:760px;margin:auto;padding:44px 6%}
+.eyebrow{color:#7ee2c8;letter-spacing:2.5px;font-size:12px;font-weight:700}
+h1{font-size:clamp(34px,7vw,54px);line-height:1.05;margin:12px 0}
+.muted{color:#a8adb8}
+.card{background:#171a21;border:1px solid #262a33;border-radius:20px;padding:24px;margin-top:20px}
+.attendee{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid #262a33}
+.attendee:last-child{border-bottom:none}
+.badge{color:#7ee2c8;font-weight:700;font-size:13px}
+button{background:#0e7c66;color:#fff;border:none;font-weight:700;padding:11px 20px;border-radius:999px;cursor:pointer}
+button:disabled{background:#333;color:#888}
+.status{font-size:13px;font-weight:700;padding:5px 11px;border-radius:999px;background:#262a33;color:#a8adb8}
+.status.pending{background:#4a3a10;color:#ffd166}
+.status.confirmed{background:#0e3a30;color:#7ee2c8}
+#log{font-family:monospace;font-size:13px;color:#a8adb8;white-space:pre-wrap}
+#log b{color:#7ee2c8}
+.btn{display:inline-block;background:#fff;color:#111;font-weight:700;padding:12px 22px;border-radius:999px;margin-top:20px}
+</style>
+</head>
+<body>
+<main class="wrap">
+<p class="eyebrow">POWER LEARN PROJECT • SCORE 100 • LIVE DEMO</p>
+<h1>The Meridian Pivot</h1>
+<p class="muted">Event-driven badge check-in. Scanning publishes a print job to the queue and returns <b>pending</b> immediately. The printer webhook confirms asynchronously after 3 seconds. Duplicate scans are blocked.</p>
+
+<div class="card">
+<h3>Scan a badge</h3>
+<div id="attendees"></div>
+</div>
+
+<div class="card">
+<h3>Print queue <span class="muted" id="qcount">(0 jobs)</span></h3>
+<p class="muted" id="queueEmpty">Queue is empty. Scan a badge above.</p>
+<div id="queue"></div>
+</div>
+
+<div class="card">
+<h3>System log</h3>
+<p id="log">Waiting for first scan...</p>
+</div>
+
+<a class="btn" href="https://github.com/ginahAphane/The-Meridian-Pivot">View Original Flask Code</a>
+<a class="btn" href="https://ginahaphane.github.io/ginah-portfolio-/index.html">My Portfolio</a>
+</main>
+
+<script>
+var attendees=[
+ {id:'ATT001',name:'Attendee One',status:'not checked in'},
+ {id:'ATT002',name:'Attendee Two',status:'not checked in'},
+ {id:'ATT003',name:'Attendee Three',status:'not checked in'}
+];
+var printQueue=[];
+var jobCounter=0;
+var logEl=document.getElementById('log');
+
+function log(msg){
+  if(logEl.textContent.indexOf('Waiting')===0)logEl.innerHTML='';
+  logEl.innerHTML+='› '+msg+'<br>';
+}
+function render(){
+  var html='';
+  attendees.forEach(function(a,i){
+    var cls=a.status==='pending'?'status pending':a.status==='checked_in'?'status confirmed':'status';
+    var label=a.status==='checked_in'?'✓ checked in':a.status;
+    html+='<div class="attendee"><div><div class="badge">'+a.id+'</div><div>'+a.name+'</div></div>'
+      +'<span class="'+cls+'">'+label+'</span>'
+      +'<button onclick="scan('+i+')" '+(a.status!=='not checked in'?'disabled':'')+'>Scan</button></div>';
+  });
+  document.getElementById('attendees').innerHTML=html;
+  document.getElementById('qcount').textContent='('+printQueue.length+' jobs)';
+  document.getElementById('queueEmpty').style.display=printQueue.length?'none':'block';
+  var q='';
+  printQueue.forEach(function(j){
+    q+='<div class="attendee"><div><div class="badge">'+j.job_id+'</div><div>Print badge for '+j.attendee+'</div></div>'
+      +'<span class="status '+(j.status==='confirmed'?'confirmed':'pending')+'">'+j.status+'</span></div>';
+  });
+  document.getElementById('queue').innerHTML=q;
+}
+function scan(i){
+  var a=attendees[i];
+  if(a.status!=='not checked in'){log('<b>Duplicate blocked:</b> '+a.id+' already '+a.status);return;}
+  jobCounter++;
+  var job={job_id:'JOB'+String(jobCounter).padStart(3,'0'),attendee:a.id,status:'pending'};
+  printQueue.push(job);
+  a.status='pending';
+  log('<b>POST /scan</b> '+a.id+' → job '+job.job_id+' published to queue, returned: pending');
+  render();
+  setTimeout(function(){webhookCallback(job.job_id);},3000);
+}
+function webhookCallback(jobId){
+  var job=printQueue.find(function(j){return j.job_id===jobId;});
+  if(!job){log('Webhook for unknown job '+jobId+' ignored');return;}
+  job.status='confirmed';
+  var a=attendees.find(function(x){return x.id===job.attendee;});
+  a.status='checked_in';
+  log('<b>POST /webhook/printer-callback</b> '+jobId+' matched → '+a.id+' checked_in ✓');
+  render();
+}
+render();
+</script>
+</body>
+</html>
